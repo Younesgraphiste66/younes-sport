@@ -14,9 +14,11 @@ const supabase = {
     "Content-Type": "application/json",
     Prefer: "return=representation",
   }),
-  async query(table, { method = "GET", body, filters = "", token } = {}) {
+  async query(table, { method = "GET", body, filters = "", token, upsert } = {}) {
     const url = `${SUPABASE_URL}/rest/v1/${table}${filters}`;
-    const opts = { method, headers: this.headers(token) };
+    const h = this.headers(token);
+    if (upsert) h.Prefer = "return=representation,resolution=merge-duplicates";
+    const opts = { method, headers: h };
     if (body) opts.body = JSON.stringify(body);
     const res = await fetch(url, opts);
     if (!res.ok) {
@@ -542,7 +544,7 @@ function BodyMetrics({ token, profileId }) {
           weight_kg: weight ? parseFloat(weight) : null,
           waist_cm: waist ? parseFloat(waist) : null,
         },
-        filters: "&on_conflict=profile_id,measured_on",
+        upsert: true,
         token,
       });
       setSaved(true);
@@ -671,7 +673,7 @@ function DailyLog({ token, profileId }) {
       await supabase.query(`daily_log`, {
         method: "POST",
         body: { profile_id: profileId, log_date: date, ...log },
-        filters: "&on_conflict=profile_id,log_date",
+        upsert: true,
         token,
       });
       setSaved(true);
